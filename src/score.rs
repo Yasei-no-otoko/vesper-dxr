@@ -34,7 +34,10 @@ impl Mode {
     fn new(freq: f32, weight: f32, decay: f32) -> Self {
         let (s, c) = (TAU * freq / HZ).sin_cos();
         let d = (-1. / (HZ * decay)).exp();
-        Self { state: [weight, 0.], step: [d * c, d * s] }
+        Self {
+            state: [weight, 0.],
+            step: [d * c, d * s],
+        }
     }
 
     fn next(&mut self) -> f32 {
@@ -54,8 +57,15 @@ struct Mix {
 }
 
 impl Mix {
-    fn layer(&mut self, start: f32, length: f32, pan: f32, send: f32, delay: f32,
-             mut sample: impl FnMut(f32) -> f32) {
+    fn layer(
+        &mut self,
+        start: f32,
+        length: f32,
+        pan: f32,
+        send: f32,
+        delay: f32,
+        mut sample: impl FnMut(f32) -> f32,
+    ) {
         let at = (start * HZ).round() as usize;
         let count = ((length * HZ).round() as usize).min(FRAMES.saturating_sub(at));
         let balance = [(0.5 - 0.5 * pan).sqrt(), (0.5 + 0.5 * pan).sqrt()];
@@ -92,7 +102,9 @@ impl Mix {
         let f = pitch(note) / HZ;
         for side in [-1., 1.] {
             let mut phase = [0.; 3];
-            for p in &mut phase { *p = noise(&mut self.seed).abs(); }
+            for p in &mut phase {
+                *p = noise(&mut self.seed).abs();
+            }
             let mut vibrato = Mode::new(3.5 + noise(&mut self.seed), 0.0013, 14.);
             let mut lp = 0.;
             self.layer(start, hold + 0.64, side * 0.84, 0.44, 0., |t| {
@@ -101,7 +113,9 @@ impl Mix {
                 let mut sig = 0.;
                 for (p, drift) in phase.iter_mut().zip([0.0007, -0.0034, 0.006]) {
                     *p += f * (1. + side * drift + v);
-                    if *p >= 1. { *p -= 1.; }
+                    if *p >= 1. {
+                        *p -= 1.;
+                    }
                     sig += wave[(*p * 2048.) as usize & 2047];
                 }
                 lp += (0.047 + 0.24 * swell) * (sig - lp);
@@ -120,7 +134,8 @@ impl Mix {
             Mode::new(f * 6.03, 0.17, hold * 0.43),
         ];
         self.layer(start, hold, 0., 0.052, 0., |t| {
-            amp * ramp(t / attack) * ramp((hold - t) * 4.)
+            amp * ramp(t / attack)
+                * ramp((hold - t) * 4.)
                 * modes.iter_mut().map(Mode::next).sum::<f32>()
         });
     }
@@ -130,8 +145,10 @@ impl Mix {
         let mut lp = 0.;
         self.layer(start, decay * 5., pan, 0.25, 0., |t| {
             let u = t / decay;
-            let p = TAU * (fundamental * t + 1.72 * (1. - (-53. * t).exp())
-                + 2.8 * (1. - (-3.4 * u).exp()));
+            let p = TAU
+                * (fundamental * t
+                    + 1.72 * (1. - (-53. * t).exp())
+                    + 2.8 * (1. - (-3.4 * u).exp()));
             lp += 0.26 * (noise(&mut rng) - lp);
             let skin = p.sin() + 0.39 * (1.51 * p).sin() * (-u * 2.).exp();
             amp * ramp(t * 650.) * ((-u).exp() * skin + 0.78 * lp * (-u * 8.).exp())
@@ -150,8 +167,8 @@ impl Mix {
         let mut lp = 0.;
         self.layer(start, 0.39, pan, 0.81, 0.16, |t| {
             lp += 0.66 * (noise(&mut rng) - lp);
-            amp * ramp(t * 1550.) * (lp * (-t * 143.).exp()
-                + modes.iter_mut().map(Mode::next).sum::<f32>())
+            amp * ramp(t * 1550.)
+                * (lp * (-t * 143.).exp() + modes.iter_mut().map(Mode::next).sum::<f32>())
         });
     }
 
@@ -184,11 +201,16 @@ const OPEN: [i32; 6] = [26, 50, 57, 62, 64, 69];
 
 fn arrange(m: &mut Mix) {
     for (time, len, peak, gain, air) in [
-        (0., 8.1, 2.8, 0.31, 0.20), (3.4, 5.8, 4.52, 0.33, 0.23),
-        (8., 9.2, 5.4, 0.22, 0.17), (14.2, 4.6, 1.81, 0.46, 0.44),
-        (20., 7., 3.99, 0.52, 0.33), (27., 5., 4.67, 0.83, 0.50),
-        (32., 1.9, 0.013, 0.66, 0.46), (32.98, 4.7, 1.03, 0.61, 0.52),
-        (38.1, 5.6, 1.96, 0.54, 0.53), (44.8, 5., 3.05, 0.45, 0.48),
+        (0., 8.1, 2.8, 0.31, 0.20),
+        (3.4, 5.8, 4.52, 0.33, 0.23),
+        (8., 9.2, 5.4, 0.22, 0.17),
+        (14.2, 4.6, 1.81, 0.46, 0.44),
+        (20., 7., 3.99, 0.52, 0.33),
+        (27., 5., 4.67, 0.83, 0.50),
+        (32., 1.9, 0.013, 0.66, 0.46),
+        (32.98, 4.7, 1.03, 0.61, 0.52),
+        (38.1, 5.6, 1.96, 0.54, 0.53),
+        (44.8, 5., 3.05, 0.45, 0.48),
         (48., 7.4, 2.6, 0.37, 0.19),
     ] {
         m.wash(time, len, peak, gain, air);
@@ -203,13 +225,14 @@ fn arrange(m: &mut Mix) {
     m.drum(0.3, 48., 0.55, 0.66, 0.);
 
     let bars = [
-        DM, BB, GM, C, DM, BB, F, C, GM, BB, DM, A,
-        OPEN, BB, F, C, DM, BB, F, C, DM, OPEN,
+        DM, BB, GM, C, DM, BB, F, C, GM, BB, DM, A, OPEN, BB, F, C, DM, BB, F, C, DM, OPEN,
     ];
     for (i, chord) in bars.iter().enumerate() {
         let t = 8. + i as f32 * 2.;
         let [root, ..] = *chord;
-        if i == 12 { continue; }
+        if i == 12 {
+            continue;
+        }
         let (level, attack) = match i {
             0..=3 => (0.088, 0.97),
             4..=7 => (0.119, 0.62),
@@ -217,7 +240,13 @@ fn arrange(m: &mut Mix) {
             13..=19 => (0.188, 0.28),
             _ => (0.098, 1.14),
         };
-        let hold = if i == 11 { 1.36 } else if i == 21 { 4.4 } else { 2.0 };
+        let hold = if i == 11 {
+            1.36
+        } else if i == 21 {
+            4.4
+        } else {
+            2.0
+        };
         for (j, note) in chord[1..].iter().enumerate() {
             m.choir(t, *note, level, hold, attack + j as f32 * 0.041);
         }
@@ -230,12 +259,22 @@ fn arrange(m: &mut Mix) {
         }
 
         // Odd groupings of three, three and two against the four quarter notes.
-        if i >= 20 { continue; }
-        let steps = if i < 4 { 4 } else if (8..=11).contains(&i) { 16 } else { 8 };
+        if i >= 20 {
+            continue;
+        }
+        let steps = if i < 4 {
+            4
+        } else if (8..=11).contains(&i) {
+            16
+        } else {
+            8
+        };
         let order = [1, 3, 5, 2, 4, 3, 5, 3];
         for j in 0..steps {
             let at = t + j as f32 * (2. / steps as f32);
-            if at > 31.63 { break; }
+            if at > 31.63 {
+                break;
+            }
             let accent = [0.31, 0.14, 0.16, 0.24, 0.14, 0.18, 0.22, 0.16][j % 8];
             let amp = if i < 4 { accent * 0.64 } else { accent };
             let pan = [-0.44, 0.13, 0.52, -0.21][j % 4];
@@ -246,27 +285,65 @@ fn arrange(m: &mut Mix) {
 
     // Signature D-A-F-E figure; the last statement blooms an octave below.
     for (time, note, length, amp) in [
-        (1.5, 74, 1.95, 0.30), (3., 69, 2., 0.30), (4.75, 77, 1.32, 0.27),
-        (5.5, 76, 1.45, 0.29), (6.5, 74, 2.3, 0.32),
-        (8., 62, 1.35, 0.39), (9., 69, 1.35, 0.29), (10., 65, 1.38, 0.39),
-        (11.5, 64, 0.69, 0.29), (12., 62, 1.4, 0.33), (13., 57, 0.83, 0.32),
-        (14., 60, 1.34, 0.44), (15.5, 67, 0.64, 0.33),
-        (16., 74, 1.72, 0.48), (17., 69, 1.13, 0.34), (18., 77, 1.21, 0.43),
-        (19.5, 76, 0.78, 0.35), (20., 72, 1.45, 0.45), (21., 69, 1.1, 0.37),
-        (22., 67, 1.1, 0.41), (23.5, 64, 0.76, 0.31),
-        (24., 65, 1.4, 0.42), (25., 69, 1.3, 0.41), (26., 70, 1.4, 0.42),
-        (27., 72, 1.12, 0.42), (28., 74, 1.35, 0.50), (29., 76, 1.2, 0.41),
-        (30., 81, 1.2, 0.41), (31., 79, 0.49, 0.31), (31.5, 76, 0.29, 0.32),
+        (1.5, 74, 1.95, 0.30),
+        (3., 69, 2., 0.30),
+        (4.75, 77, 1.32, 0.27),
+        (5.5, 76, 1.45, 0.29),
+        (6.5, 74, 2.3, 0.32),
+        (8., 62, 1.35, 0.39),
+        (9., 69, 1.35, 0.29),
+        (10., 65, 1.38, 0.39),
+        (11.5, 64, 0.69, 0.29),
+        (12., 62, 1.4, 0.33),
+        (13., 57, 0.83, 0.32),
+        (14., 60, 1.34, 0.44),
+        (15.5, 67, 0.64, 0.33),
+        (16., 74, 1.72, 0.48),
+        (17., 69, 1.13, 0.34),
+        (18., 77, 1.21, 0.43),
+        (19.5, 76, 0.78, 0.35),
+        (20., 72, 1.45, 0.45),
+        (21., 69, 1.1, 0.37),
+        (22., 67, 1.1, 0.41),
+        (23.5, 64, 0.76, 0.31),
+        (24., 65, 1.4, 0.42),
+        (25., 69, 1.3, 0.41),
+        (26., 70, 1.4, 0.42),
+        (27., 72, 1.12, 0.42),
+        (28., 74, 1.35, 0.50),
+        (29., 76, 1.2, 0.41),
+        (30., 81, 1.2, 0.41),
+        (31., 79, 0.49, 0.31),
+        (31.5, 76, 0.29, 0.32),
         (32.09, 86, 1.91, 0.19),
-        (34., 74, 1.71, 0.57), (35.25, 69, 0.96, 0.41), (36., 77, 1.42, 0.54),
-        (37.5, 76, 0.79, 0.42), (38., 79, 1.61, 0.48), (39., 76, 1.14, 0.42),
-        (39.5, 72, 0.76, 0.34), (40., 81, 1.71, 0.56), (41.5, 79, 0.7, 0.42),
-        (42., 77, 1.71, 0.49), (43., 74, 1.35, 0.42), (44., 72, 1.57, 0.46),
-        (45.25, 69, 0.93, 0.41), (46., 67, 1.53, 0.47), (47., 76, 1.21, 0.43),
-        (48., 74, 1.98, 0.49), (49.5, 69, 1.48, 0.37), (50.74, 77, 0.8, 0.26),
-        (51.25, 76, 0.9, 0.25), (52., 74, 2.06, 0.34),
+        (34., 74, 1.71, 0.57),
+        (35.25, 69, 0.96, 0.41),
+        (36., 77, 1.42, 0.54),
+        (37.5, 76, 0.79, 0.42),
+        (38., 79, 1.61, 0.48),
+        (39., 76, 1.14, 0.42),
+        (39.5, 72, 0.76, 0.34),
+        (40., 81, 1.71, 0.56),
+        (41.5, 79, 0.7, 0.42),
+        (42., 77, 1.71, 0.49),
+        (43., 74, 1.35, 0.42),
+        (44., 72, 1.57, 0.46),
+        (45.25, 69, 0.93, 0.41),
+        (46., 67, 1.53, 0.47),
+        (47., 76, 1.21, 0.43),
+        (48., 74, 1.98, 0.49),
+        (49.5, 69, 1.48, 0.37),
+        (50.74, 77, 0.8, 0.26),
+        (51.25, 76, 0.9, 0.25),
+        (52., 74, 2.06, 0.34),
     ] {
-        m.key(time, note, amp, length, ((note - 72) as f32 * 0.024).clamp(-0.28, 0.27));
+        m.key(
+            time,
+            note,
+            amp,
+            length,
+            ((note - 72) as f32 * 0.024).clamp(-0.28, 0.27),
+        );
         if (34.0..48.0).contains(&time) {
             m.choir(time, note - 12, 0.25, length * 0.81, 0.2);
             m.key(time + 0.017, note - 12, amp * 0.59, length, -0.11);
@@ -276,7 +353,9 @@ fn arrange(m: &mut Mix) {
     // Escapement, drums and the isolated eclipse impact.
     for i in 0..80 {
         let t = 8. + i as f32 * 0.5;
-        if (31.6..34.).contains(&t) { continue; }
+        if (31.6..34.).contains(&t) {
+            continue;
+        }
         let pan = if i % 2 == 0 { -0.42 } else { 0.39 };
         m.gear(t, if i % 4 == 0 { 0.35 } else { 0.17 }, pan);
         if t > 15. {
@@ -340,7 +419,9 @@ fn space(m: &mut Mix) {
             lines[j][pos[j]] = 0.88 * (smooth[j] - sum * 0.25) + feed * input[j & 1];
             m.dry[i][(j ^ (j >> 2)) & 1] += tap * smooth[j];
             pos[j] += 1;
-            if pos[j] == lines[j].len() { pos[j] = 0; }
+            if pos[j] == lines[j].len() {
+                pos[j] = 0;
+            }
         }
     }
 }
@@ -368,7 +449,11 @@ pub fn render() -> Vec<i16> {
     let mut out = Vec::with_capacity(FRAMES * 2);
     for (i, frame) in mix.dry.iter().enumerate() {
         let t = i as f32 / HZ;
-        let cut = if t < 32. { ramp((31.89 - t) / 0.23) } else { ramp((t - 32.) * 525.) };
+        let cut = if t < 32. {
+            ramp((31.89 - t) / 0.23)
+        } else {
+            ramp((t - 32.) * 525.)
+        };
         let fade = ramp(t * 3.) * ramp((56. - t) / 3.4) * cut;
         for s in frame {
             let v = s * 0.51;
@@ -387,7 +472,7 @@ mod tests {
         assert_eq!(samples[0], 0);
         assert_eq!(samples[samples.len() - 1], 0);
         assert!(samples.iter().all(|v| v.unsigned_abs() <= 30900));
-        for bar in samples.chunks_exact(4 * super::RATE as usize) {
+        for bar in samples.as_chunks::<{ 4 * super::RATE as usize }>().0 {
             assert!(bar.iter().any(|v| v.unsigned_abs() > 300));
         }
     }

@@ -10,7 +10,7 @@ float coreRadius(){return 1.82+smoothstep(24,32,T)*.53+.025*sin(T*PI);}
 float3 eclipse(float3 p,float3 d,float r){
     float3 n=normalize(p-CENTER);
     float limb=saturate(-dot(n,d));
-    float2 uv=float2(atan2(n.x,n.z)*2.4+T*.076,n.y*7.5);
+    float2 uv=(n.xy+float2(-.48,.31)*n.z)*5.3+float2(T*.076,0);
     float basalt=fbm(uv+fbm(uv*2.3));
     float cracks=pow(1-abs(noise(uv*3.7+basalt*3)-.5)*2,14);
     float ring=pow(1-limb,3);
@@ -30,8 +30,8 @@ float3 corona(float3 ro,float3 d,float farT){
     float stream=pow(saturate(noise(float2(a*83,T*.19))+.055),3);
     float rays=exp(-r*(1.65-.8*pulse()))*stream;
     float rim=exp(-r*(5.7-2.2*plasma));
-    float blast=ignite()*exp(-r*.55);
-    return orbitColor()*((.28+1.8*plasma*plasma)*rim*4.8+rays*.39+blast*8);
+    float blast=ignite()*exp(-r*.72);
+    return (1-smoothstep(3.,6.,r))*orbitColor()*((.28+1.8*plasma*plasma)*rim*4.8+rays*.39+blast*6);
 }
 float3 sceneRay(float3 ro,float3 rd,inout float t,bool detail,float2 seed){
     RayDesc r;
@@ -90,6 +90,10 @@ float3 sceneRay(float3 ro,float3 rd,inout float t,bool detail,float2 seed){
 
 // Analytic deep water dispersion. Accumulate the height gradient with the waves.
 float3 waves(float2 p,int octaves){
+    float2 radial=p-float2(0,3);
+    float radius=max(.1,length(radial));
+    float wavefront=radius-(T-32.0)*5.6;
+    float ripple=exp(-.22*wavefront*wavefront)*smoothstep(32.,32.4,T);
     float h=0;
     float2 slope=0;
     float2 dir=float2(.83205,.5547);
@@ -105,6 +109,8 @@ float3 waves(float2 p,int octaves){
         wave*=1.66;
         amp*=.545;
     }
+    h+=.125*ripple*sin(4*wavefront);
+    slope+=.5*ripple*cos(4*wavefront)*radial/radius;
     return float3(h,slope);
 }
 float waterT(float3 ro,float3 d){
@@ -136,6 +142,8 @@ float3 ocean(float3 p,float3 d,float dist,float2 seed){
     float3 volume=seaLight()*(.78+.8*facing+.65*(wave.x+.15));
     volume+=float3(.001,.07,.062)*saturate(.6+wave.x*3)*float(lit);
     float3 col=lerp(volume,refl,fresnel)+sun*sunPower()*float(lit)*2.26;
+    float wavefront=length(p.xz-float2(0,3))-(T-32.)*5.6;
+    col+=AQUA*.71*exp(-.41*wavefront*wavefront)*smoothstep(32.,32.4,T);
     col+=power()*(.0022+.084*orb)*88/(dot(toOrb,toOrb)+3);
     float coast=min(abs(abs(p.x)-8.28),abs(length(p.xz-float2(0,3))-4.0));
     if(coast<1. && p.z<10 && p.z>-31){
@@ -145,6 +153,31 @@ float3 ocean(float3 p,float3 d,float dist,float2 seed){
     }
     return haze(d,dist*.65,col);
 }
+// World-space drifting particles. Intersect sparse wind-advected layers so the
+// pinpoints retain parallax between shots and disappear behind solid geometry.
+float3 motes(float3 ro,float3 d,float depth){
+    if(d.z<.085)return 0;
+    float amount=0;
+    float stratum=floor(ro.z/1.8);
+    [loop]for(int i=1;i<=16;i++){
+        float z=stratum+i;
+        float t=(z*1.8-ro.z)/d.z;
+        if(t>depth || t>27)break;
+        float2 pos=ro.xy+d.xy*t;
+        float2 advect=float2(.14*T+.36*sin(.43*T+z),.085*T+.22*sin(z*13.2+.74*T));
+        float2 uv=(pos-advect)*.53+z*31.6;
+        float2 cell=floor(uv);
+        float s=hash21(cell+8.53);
+        if(s<.52)continue;
+        float2 center=.15+.7*float2(hash21(cell),hash21(cell+17));
+        float2 delta=(frac(uv)-center)/.53;
+        float r=.004+.00105*t+.017*exp(-.35*t);
+        float q=dot(delta,delta)/(r*r);
+        float flicker=saturate(.54+.47*sin(s*210+2.5*T));
+        amount+=(.95*exp(-q*2)+.05*exp(-q*.15))*flicker*smoothstep(.4,2,t)*(1-smoothstep(17,27,t));
+    }
+    return amount*orbitColor()*(1.6+2.8*pulse());
+}
 PASS void trace(uint3 id:SV_DispatchThreadID){
     uint2 p=id.xy;
     if(any(p>=SIZE))return;
@@ -153,7 +186,11 @@ PASS void trace(uint3 id:SV_DispatchThreadID){
     float water=waterT(eye.xyz,d);
     float t=water;
     float3 c=sceneRay(eye.xyz,d,t,true,seed);
-    if(water<200 && t>=water)c=ocean(eye.xyz+d*water,d,water,seed);
+    if(water<200 && t>=water){
+        float3 wet=ocean(eye.xyz+d*water,d,water,seed)+corona(eye.xyz,d,t);
+        c=lerp(wet,c,smoothstep(94,180,water));
+    }
+    c+=motes(eye.xyz,d,t);
     raw.Store2(addr(p),pack(float4(min(c,46),t)));
 }
 
@@ -178,6 +215,6 @@ PASS void fog(uint3 id:SV_DispatchThreadID){
         if(!blocked(a,SUN,138))sun+=density;
         if(r2<220 && !blocked(a,normalize(delta),sqrt(r2)))scatter+=density/(r2+3);
     }
-    float3 inscatter=(sunPower()*(.00044+.0041*pow(mu,12))*sun+power()*.024*scatter)*stepT;
+    float3 inscatter=(sunPower()*(.00019+.0022*pow(mu,16))*sun+power()*.015*scatter)*stepT;
     shafts.Store2(low(p),pack(float4(inscatter,depth)));
 }

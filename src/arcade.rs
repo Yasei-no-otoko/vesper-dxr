@@ -78,11 +78,21 @@ fn lantern(m: &mut Mesh, c: Vec3, scale: f32) {
     let r = scale;
     // Milk glass, flared brass foot and a vented copper rain cap.
     let profile = [
-        (-0.69, 0.02, BRASS), (-0.49, 0.10, COPPER), (-0.46, 0.19, BRASS),
-        (-0.40, 0.19, IRON), (-0.32, 0.12, LIGHT), (-0.25, 0.21, LIGHT),
-        (0.16, 0.27, LIGHT), (0.24, 0.23, BRASS), (0.24, 0.34, BRASS),
-        (0.29, 0.34, PATINA), (0.43, 0.15, COPPER), (0.53, 0.10, BRASS),
-        (0.55, 0.13, BRASS), (0.58, 0.13, IRON), (0.64, 0.02, IRON),
+        (-0.69, 0.02, BRASS),
+        (-0.49, 0.10, COPPER),
+        (-0.46, 0.19, BRASS),
+        (-0.40, 0.19, IRON),
+        (-0.32, 0.12, LIGHT),
+        (-0.25, 0.21, LIGHT),
+        (0.16, 0.27, LIGHT),
+        (0.24, 0.23, BRASS),
+        (0.24, 0.34, BRASS),
+        (0.29, 0.34, PATINA),
+        (0.43, 0.15, COPPER),
+        (0.53, 0.10, BRASS),
+        (0.55, 0.13, BRASS),
+        (0.58, 0.13, IRON),
+        (0.64, 0.02, IRON),
     ];
     turned(m, c, 12, &profile.map(|(h, t, mat)| (h * r, t * r, mat)));
     m.ball(p(-0.66), 0.065 * r, 8, BRASS);
@@ -98,17 +108,30 @@ fn column(m: &mut Mesh, s: f32, z: f32, ruin: bool) {
     let inside = -s * X;
     let p = |h: f32| c + h * Y;
     for (h, w, t, mat) in [
-        (1.02, 1.10, 0.22, STONE), (1.16, 0.99, 0.08, SLATE),
-        (1.48, 0.86, 0.57, STONE), (1.78, 0.95, 0.08, STONE),
-        (1.86, 1.01, 0.09, SLATE), (1.94, 0.94, 0.09, STONE),
+        (1.02, 1.10, 0.22, STONE),
+        (1.16, 0.99, 0.08, SLATE),
+        (1.48, 0.86, 0.57, STONE),
+        (1.78, 0.95, 0.08, STONE),
+        (1.86, 1.01, 0.09, SLATE),
+        (1.94, 0.94, 0.09, STONE),
     ] {
         m.block(p(h), v(w, t, w), mat);
     }
-    turned(m, c, 16, &[
-        (1.98, 0.44, IRON), (2.06, 0.44, BRASS), (2.10, 0.39, IRON),
-        (2.16, 0.37, PATINA), (2.22, 0.32, PATINA), (2.27, 0.32, BRASS),
-        (2.32, 0.34, IRON), (2.35, 0.30, IRON),
-    ]);
+    turned(
+        m,
+        c,
+        16,
+        &[
+            (1.98, 0.44, IRON),
+            (2.06, 0.44, BRASS),
+            (2.10, 0.39, IRON),
+            (2.16, 0.37, PATINA),
+            (2.22, 0.32, PATINA),
+            (2.27, 0.32, BRASS),
+            (2.32, 0.34, IRON),
+            (2.35, 0.30, IRON),
+        ],
+    );
     // Tapered, deeply fluted shafts. Alternating facets are the edges of
     // hollow channels cast into the column, not separate intersecting tubes.
     let flute = |i: i32| {
@@ -118,13 +141,28 @@ fn column(m: &mut Mesh, s: f32, z: f32, ruin: bool) {
     };
     for i in 0..36 {
         let (a, b) = (flute(i), flute(i + 1));
-        m.quad(p(2.33) + a, p(6.37) + a * 0.82, p(6.37) + b * 0.82, p(2.33) + b, IRON);
+        m.quad(
+            p(2.33) + a,
+            p(6.37) + a * 0.82,
+            p(6.37) + b * 0.82,
+            p(2.33) + b,
+            IRON,
+        );
     }
-    turned(m, c, 16, &[
-        (6.34, 0.28, BRASS), (6.41, 0.29, IRON), (6.49, 0.27, PATINA),
-        (6.58, 0.32, PATINA), (6.87, 0.43, IRON), (6.93, 0.46, BRASS),
-        (6.98, 0.46, IRON),
-    ]);
+    turned(
+        m,
+        c,
+        16,
+        &[
+            (6.34, 0.28, BRASS),
+            (6.41, 0.29, IRON),
+            (6.49, 0.27, PATINA),
+            (6.58, 0.32, PATINA),
+            (6.87, 0.43, IRON),
+            (6.93, 0.46, BRASS),
+            (6.98, 0.46, IRON),
+        ],
+    );
     for i in 0..12 {
         let (sin, cos) = (i as f32 * TAU / 12.).sin_cos();
         let d = v(cos, 0., sin);
@@ -170,7 +208,11 @@ fn column(m: &mut Mesh, s: f32, z: f32, ruin: bool) {
 
 fn rail(m: &mut Mesh, x: f32, z: f32, width: f32, divisions: usize) {
     let point = |u: f32, y: f32| v(x, y, z + width * (u - 0.5));
-    for (h, r, mat) in [(1.16, 0.037, IRON), (1.81, 0.036, IRON), (1.95, 0.053, BRASS)] {
+    for (h, r, mat) in [
+        (1.16, 0.037, IRON),
+        (1.81, 0.036, IRON),
+        (1.95, 0.053, BRASS),
+    ] {
         m.beam(point(0., h), point(1., h), r, 6, mat);
     }
     for j in 0..=divisions {
@@ -205,16 +247,30 @@ fn promenade(m: &mut Mesh, s: f32, z: f32, i: i32) {
             let t = z - 0.5 * PITCH + len * (k as f32 + 0.5);
             let weather = (i * 17 + j * 7 + k * 5 + if s > 0. { 3 } else { 0 }) % 29;
             let top = if weather == 0 { h - 0.13 } else { h };
-            m.block(v(x, (top - 0.63) * 0.5, t), v(0.318, top + 0.63, len - 0.018), STONE);
+            // 318 mm masonry width in world units.
+            m.block(
+                v(x, (top - 0.63) * 0.5, t),
+                v(318.0 / 1000.0, top + 0.63, len - 0.018),
+                STONE,
+            );
             if weather > 1 {
-                m.block(v(x - s * 0.162, top - 0.033, t), v(0.036, 0.062, len - 0.021), STONE);
+                m.block(
+                    v(x - s * 0.162, top - 0.033, t),
+                    v(0.036, 0.062, len - 0.021),
+                    STONE,
+                );
             }
         }
     }
     for j in 0..4 {
         let t = z + (j as f32 - 1.5) * 1.25;
-        for (x, w, mat) in [(9.895, 0.58, STONE), (10.27, 0.15, COPPER),
-            (11.71, 2.70, STONE), (13.15, 0.15, COPPER), (13.565, 0.65, STONE)] {
+        for (x, w, mat) in [
+            (9.895, 0.58, STONE),
+            (10.27, 0.15, COPPER),
+            (11.71, 2.70, STONE),
+            (13.15, 0.15, COPPER),
+            (13.565, 0.65, STONE),
+        ] {
             m.block(v(s * x, 0.851, t), v(w, 0.138, 1.236), mat);
         }
     }
@@ -234,12 +290,24 @@ fn arcade(m: &mut Mesh, s: f32, z: f32, ruin: bool, i: i32) {
     };
     // Two cast segments per arch. The sea has taken part of the final bays.
     for d in [-1., 1.] {
-        let extent = if !ruin { 0.5 } else if d * s < 0. { 0.24 } else { 0.13 };
+        let extent = if !ruin {
+            0.5
+        } else if d * s < 0. {
+            0.24
+        } else {
+            0.13
+        };
         let arc = |u: f32| radial(0.5 + d * (0.5 - u * extent));
         let count = (extent * 32.) as i32;
-        for (r, w, depth, mat) in [(2.13, 0.23, 0.15, IRON), (2.08, 0.067, 0.21, PATINA),
-            (2.33, 0.06, 0.185, BRASS), (2.47, 0.09, 0.14, PATINA)] {
-            web(m, count, X * depth, mat, |u| (c + r * arc(u), c + (r + w) * arc(u)));
+        for (r, w, depth, mat) in [
+            (2.13, 0.23, 0.15, IRON),
+            (2.08, 0.067, 0.21, PATINA),
+            (2.33, 0.06, 0.185, BRASS),
+            (2.47, 0.09, 0.14, PATINA),
+        ] {
+            web(m, count, X * depth, mat, |u| {
+                (c + r * arc(u), c + (r + w) * arc(u))
+            });
         }
         for k in 0..count {
             let n = arc((k as f32 + 0.5) / count as f32);
@@ -266,9 +334,13 @@ fn arcade(m: &mut Mesh, s: f32, z: f32, ruin: bool, i: i32) {
     if ruin {
         return;
     }
-    for (h, w, t, mat) in [(2.57, 0.44, 0.16, IRON), (2.69, 0.50, 0.10, BRASS),
-        (2.90, 0.39, 0.33, PATINA), (3.08, 0.54, 0.091, COPPER),
-        (3.18, 0.64, 0.137, PATINA)] {
+    for (h, w, t, mat) in [
+        (2.57, 0.44, 0.16, IRON),
+        (2.69, 0.50, 0.10, BRASS),
+        (2.90, 0.39, 0.33, PATINA),
+        (3.08, 0.54, 0.091, COPPER),
+        (3.18, 0.64, 0.137, PATINA),
+    ] {
         m.block(c + Y * h, v(w, t, PITCH - 0.006), mat);
     }
     for k in 0..13 {
@@ -299,9 +371,12 @@ fn vault(m: &mut Mesh, z: f32, i: i32) {
     // Built-up I sections carry the open central truss. The smaller lower
     // chord doubles as a raceway for the pendant lighting.
     for (r, w, depth, mat) in [
-        (-0.30, 0.075, 0.25, PATINA), (-0.24, 0.24, 0.095, IRON),
-        (-0.01, 0.068, 0.19, BRASS), (0.73, 0.074, 0.20, IRON),
-        (0.79, 0.16, 0.105, PATINA), (0.93, 0.09, 0.21, COPPER),
+        (-0.30, 0.075, 0.25, PATINA),
+        (-0.24, 0.24, 0.095, IRON),
+        (-0.01, 0.068, 0.19, BRASS),
+        (0.73, 0.074, 0.20, IRON),
+        (0.79, 0.16, 0.105, PATINA),
+        (0.93, 0.09, 0.21, COPPER),
     ] {
         web(m, 48, Z * depth, mat, |u| (point(u, r), point(u, r + w)));
     }

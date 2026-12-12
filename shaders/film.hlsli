@@ -62,6 +62,12 @@ PASS void blur(uint3 id:SV_DispatchThreadID){
     glare.Store2(low(p),pack(float4(float3(total)*(1./36),1)));
 }
 float3 tap(int2 p){return unpack(glare.Load2(low(clampLow(p)))).rgb;}
+float3 linearTap(float2 p){
+    int2 b=int2(floor(p));
+    float2 f=frac(p);
+    return lerp(lerp(tap(b),tap(b+int2(1,0)),f.x),
+        lerp(tap(b+int2(0,1)),tap(b+int2(1,1)),f.x),f.y);
+}
 float3 bloom(float2 uv){
     float2 pos=(uv-1.5)*.25;
     int2 b=int2(floor(pos));
@@ -72,15 +78,15 @@ float3 bloom(float2 uv){
     [unroll]for(int i=0;i<24;i++){
         float a=i*2.399963;
         float r=(1+i*i*.021)*dims.y/810.;
-        int2 off=int2(round(float2(cos(a),sin(a))*r));
-        halo+=tap(b+off);
+        float2 off=float2(cos(a),sin(a))*r;
+        halo+=linearTap(pos+off);
     }
     float3 streak=0;
     [unroll]for(int j=1;j<=10;j++){
         int2 d=int2(1+j*j*.74*dims.x/1920.,0);
-        streak+=(tap(b+d)+tap(b-d))*(1-j*.082);
+        streak+=lerp(tap(b+d)+tap(b-d),tap(b+d+int2(0,1))+tap(b-d+int2(0,1)),f.y)*(1-j*.082);
     }
-    return core*.044+halo*(.18/24.)+float3(.83,.87,1)*streak*.0038;
+    return core*.034+halo*(.127/24.)+float3(.83,.87,1)*streak*.0021;
 }
 float3 film(float3 c){
     // Shoulder with gentle highlight desaturation, then the SDR transfer curve.
@@ -119,7 +125,27 @@ float title(float2 p){
     }
     return 1-smoothstep(.011,.011+16/dims.y,v);
 }
-PASS void finish(uint3 id:SV_DispatchThreadID){
+// scRGB linear light -> BT.2020 linear light -> ST 2084 (absolute PQ).
+// Source values are in units of 80 cd/m². Y'CbCr uses BT.2020 non-constant
+// luminance coefficients and studio range. Store planar 10-bit little endian.
+float3 pq2020(float3 sc){
+    float3 linear2020=mul(float3x3(.627404,.329283,.043313,
+                                    .069097,.919540,.011363,
+                                    .016392,.088013,.895595),sc);
+    float3 v=pow(saturate(linear2020*.008),2610./16384.);
+    float3 rgb=pow((3424./4096.+2413./128.*v)/(1+2392./128.*v),2523./32.);
+    float y=dot(rgb,float3(.2627,.678,.0593));
+    return float3(y,(rgb.b-y)/1.8814,(rgb.r-y)/1.4746);
+}
+groupshared float3 tile[64];
+float2 chroma(uint i){
+    return (tile[i].yz+tile[i+1].yz+tile[i+8].yz+tile[i+9].yz)*.25;
+}
+uint pair10(float a,float b,float scale,float bias){
+    uint2 v=(uint2)round(clamp(float2(a,b)*scale+bias,64,960));
+    return v.x|(v.y<<16);
+}
+PASS void finish(uint3 id:SV_DispatchThreadID,uint lane:SV_GroupIndex){
     uint2 p=id.xy;
     if(any(p>=SIZE))return;
     float2 uv=(p+.5)/dims.xy;
@@ -127,18 +153,44 @@ PASS void finish(uint3 id:SV_DispatchThreadID){
     float3 hdr=unpack(current.Load2(addr(p))).rgb;
     hdr+=bloom(p);
     float vig=1-.34*smoothstep(.08,1,dot(screen,screen));
-    float exposure=.94+.15*pulse()+.4*ignite();
+    float exposure=.72+.19*pulse()+.16*ignite();
     float3 col=film(hdr*exposure*vig);
     float luma=dot(col,float3(.2126,.7152,.0722));
-    col=lerp(luma.xxx,col,1.057);
+    col=lerp(luma.xxx,col,1.084);
+    col=(col-.46)*1.09+.46;
     col+=float3(-.004,.009,.018)*(1-luma)+float3(.019,.006,-.008)*luma;
     col+=(hash21(p+frac(dims.w*.317)*141)-.5)*.012;
-    col*=smoothstep(0,1.38,T)*(1-smoothstep(51.5,55.3,T));
-    if(T>51.35){
-        float alpha=smoothstep(51.35,52.8,T)*(1-smoothstep(54.6,55.94,T));
+    float fade=smoothstep(0,1.38,T)*(1-smoothstep(51.4,53.85,T));
+    col*=fade;
+    if(T>52.45){
+        float alpha=smoothstep(52.45,53.65,T)*(1-smoothstep(54.6,55.94,T));
         col=lerp(col,float3(1,.851,.57),alpha*title(screen*float2(1,-1)));
     }
     if(abs(screen.y)>.453)col=0;
+    if(spare.x>0){
+        // Display-referred linear scRGB. One unit is 80 cd/m² in Windows HDR.
+        float white=min(2.0,spare.x/128);
+        float3 highlight=max(0,hdr*exposure*vig-.8);
+        float3 extra=(spare.x/80.-white)*(1-exp(-highlight*.165));
+        float3 sc=white*pow(saturate(col),2.2)+extra*fade*fade;
+        if(abs(screen.y)>.453)sc=0;
+        if(spare.y>0){
+            // This mode uses complete 8x8 groups (3840x2160 only).
+            tile[lane]=pq2020(sc);
+            GroupMemoryBarrierWithGroupSync();
+            uint pixels=SIZE.x*SIZE.y;
+            if((p.x&1)==0){
+                outputImage.Store((p.x+p.y*SIZE.x)*2,pair10(tile[lane].x,tile[lane+1].x,876,64));
+            }
+            if((p.x&3)==0 && (p.y&1)==0){
+                float2 a=chroma(lane),b=chroma(lane+2);
+                uint offset=(p.y/2)*SIZE.x+p.x;
+                outputImage.Store(2*pixels+offset,pair10(a.x,b.x,896,512));
+                outputImage.Store(2*pixels+pixels/2+offset,pair10(a.y,b.y,896,512));
+            }
+        }else outputImage.Store2(addr(p),pack(float4(sc,1)));
+        return;
+    }
     uint3 rgb=uint3(saturate(col)*255+.5);
     outputImage.Store(addr(p)/2,rgb.r|(rgb.g<<8)|(rgb.b<<16)|0xff000000);
 }

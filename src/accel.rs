@@ -1,11 +1,11 @@
 //! Static DXR scene. PrimitiveIndex follows the input triangle order.
-use std::mem::{ManuallyDrop, size_of, size_of_val};
+use std::mem::{size_of, size_of_val, ManuallyDrop};
 use windows::{
+    core::{Error, Interface, Result},
     Win32::{
         Foundation::{E_FAIL, E_INVALIDARG},
         Graphics::{Direct3D12::*, Dxgi::Common::*},
     },
-    core::{Error, Interface, Result},
 };
 
 pub struct SceneAs {

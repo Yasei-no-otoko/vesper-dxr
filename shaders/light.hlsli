@@ -24,15 +24,15 @@ float3 sky(float3 d,bool detail){
     float mu=saturate(dot(d,SUN));
     float a=saturate(1.0-h*1.58);
     float3 zenith=lerp(float3(.045,.137,.245),float3(.19,.36,.47),a*a);
-    float3 sunset=lerp(float3(.89,.49,.31),float3(2.34,1.04,.29),pow(mu,6));
+    float3 sunset=lerp(float3(.83,.37,.23),float3(2.28,.88,.21),pow(mu,6));
     float3 col=lerp(zenith,sunset,exp(-h*7));
     float3 glow=float3(1,.56,.24);
     col+=glow*(.16*pow(mu,6)+.68*pow(mu,55)+2.4*pow(mu,480));
     float2 plane=d.xz/(h+.045);
     if (detail && d.y>0){
         float2 p=plane*float2(1.28,3.1)+float2(.028*T,2.5);
-        float f=fbm(p+fbm(p*.54)*1.5);
-        float veil=smoothstep(.39,.66,f)*smoothstep(.0,.08,h);
+        float f=fbm(p+fbm(p*.54)*1.5+.28*fbm(p*3.2));
+        float veil=smoothstep(.37,.62,f)*smoothstep(.0,.08,h);
         float edge=pow(saturate(1-abs(f-.52)*5),3);
         float3 cloud=lerp(float3(.65,.30,.19),float3(.083,.115,.158),saturate(h*1.6+f-.52));
         cloud+=glow*(.82*edge+.11)*(.36+1.25*pow(mu,5));
@@ -52,7 +52,7 @@ float3 haze(float3 dir,float dist,float3 col){
     float mu=saturate(dot(dir,SUN));
     float3 mist=lerp(float3(.36,.44,.46),float3(1.26,.65,.24),pow(mu,4));
     mist=lerp(mist,float3(.042,.104,.15),pulse());
-    float density=.0063+.009*saturate(1-abs(dir.y)*6);
+    float density=.0034+.0045*saturate(1-abs(dir.y)*6);
     return lerp(col,mist,1-exp(-max(0,dist-1.5)*density));
 }
 float3 sunPower(){return SUNLIGHT*(1-.968*pulse());}
@@ -93,6 +93,16 @@ float3 material(float3 p,float3 rd,float3 n,uint mat,bool detail,float2 seed){
     if(mat==2){base=float3(.59,.475,.338);metal=.03;rough=.73;}
     if(mat==3){base=float3(.068,.071,.079);metal=.09;rough=.67;}
     if(mat==4){return lerp(float3(9,3.3,.62),float3(5.2,1.9,.48),pulse())*(.67+.33*abs(dot(n,v)));}
+    if(mat==7){
+        float2 q=p.xz-float2(0,3);
+        float a=atan2(q.y,q.x);
+        float r=length(q);
+        float dial=max(step(.86,cos(12*a))*step(1.72,r),step(.93,cos(120*a))*step(2.05,r));
+        float leaf=abs(r-(1.12+.62*cos(6*a+T*.32)));
+        float ticks=step(leaf,.028)+step(abs(r-1.88),.024)+step(abs(r-.36),.04);
+        float lume=saturate(ticks+dial);
+        return float3(.015,.022,.027)+orbitColor()*(.05+lume*3.2)+.18*sky(reflect(rd,n),false);
+    }
     if(mat==5){base=float3(.29,.12,.062);metal=.85;rough=.38;}
     if(mat==6){base=float3(.044,.215,.19);metal=.51;rough=.5;}
     if(mat==1 || mat==5 || mat==6){
@@ -100,7 +110,7 @@ float3 material(float3 p,float3 rd,float3 n,uint mat,bool detail,float2 seed){
         base=lerp(base,float3(.047,.195,.158),patina*.73);
         rough+=patina*.14;
     }
-    base*=.56+.74*stain+.16*fine;
+    base*=.315+1.06*stain+.23*fine;
     if(detail){
         float2 b=float2(noise(uv*24.7),noise(uv*19.4+2.17))-.5;
         n=normalize(n+(mat==3?.39:mat==2?.13:.045)*float3(b.x,b.y,b.x*b.y));
