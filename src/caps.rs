@@ -27,8 +27,12 @@ pub unsafe fn open() -> Result<(IDXGIFactory6,ID3D12Device,String)>{
         let fp:D3D12_FEATURE_DATA_D3D12_OPTIONS4=query(&device,D3D12_FEATURE_D3D12_OPTIONS4)?;
         let enhanced:D3D12_FEATURE_DATA_D3D12_OPTIONS12=query(&device,D3D12_FEATURE_D3D12_OPTIONS12)?;
         let graph:Result<D3D12_FEATURE_DATA_D3D12_OPTIONS21>=query(&device,D3D12_FEATURE_D3D12_OPTIONS21);
-        let report=format!("{} | {} MiB | FL 12_2 | SM 6.{} | DXR {}.{} | Mesh tier {} | Wave {}..{} | Native16 {} | Enhanced barriers {} | Work graphs {:?}",
-            name.trim_end_matches('\0'), desc.DedicatedVideoMemory>>20,sm.HighestShaderModel.0-96,dxr.RaytracingTier.0/10,dxr.RaytracingTier.0%10,mesh.MeshShaderTier.0,wave.WaveLaneCountMin,wave.WaveLaneCountMax,fp.Native16BitShaderOpsSupported.as_bool(),enhanced.EnhancedBarriersSupported.as_bool(),graph.map(|v|v.WorkGraphsTier.0).ok());
+        let report=format!("{} | {} MiB | FL 12_2 | SM 6.{} | DXR {}.{} | Mesh tier {} | Wave {}..{} | Native16 {} | Enhanced barriers {} | Work graphs {}",
+            name.trim_end_matches('\0'), desc.DedicatedVideoMemory>>20,sm.HighestShaderModel.0-96,dxr.RaytracingTier.0/10,dxr.RaytracingTier.0%10,mesh.MeshShaderTier.0,wave.WaveLaneCountMin,wave.WaveLaneCountMax,fp.Native16BitShaderOpsSupported.as_bool(),enhanced.EnhancedBarriersSupported.as_bool(),graph.map(|v|v.WorkGraphsTier.0.to_string()).unwrap_or_else(|_|"unknown".into()));
+        if sm.HighestShaderModel.0<0x68 || dxr.RaytracingTier.0<11 || !fp.Native16BitShaderOpsSupported.as_bool() || !enhanced.EnhancedBarriersSupported.as_bool(){
+            eprintln!("Adapter lacks required features: {report}");
+            continue;
+        }
         return Ok((factory,device,report))
     }
 }
