@@ -397,5 +397,4 @@ its license. Microsoft terms apply to that file.
 
 VESPER ORIGINAL WORK
 
-VESPER source and original assets are private original work. This notice makes
-no license grant for that work.
+This notice grants no license to the VESPER source code or original assets.

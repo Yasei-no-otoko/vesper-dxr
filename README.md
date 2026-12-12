@@ -1,5 +1,7 @@
 # V E S P E R
 
+**[English README](README.en.md)** · [YouTube で見る](https://youtu.be/LLG2__LdU-0) · [Windows 版をダウンロード](https://github.com/Yasei-no-otoko/vesper-dxr/releases/latest)
+
 海上天文台の天球儀を巡る、56秒のリアルタイム映像作品です。夕日の差す回廊を抜けて海面まで下降し、32秒で日食を迎えます。幾何形状、波、空、光、カメラ、ステレオ音源はすべてプログラムで生成します。
 
 [参考映像](https://x.com/ChatGPT/status/2131516978896703535) の海辺の建築、鉄骨のリズム、低い視点の水面反射から着想を得ました。映像・音声・3Dモデルの流用はありません。

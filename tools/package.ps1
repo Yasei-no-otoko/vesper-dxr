@@ -16,6 +16,7 @@ try {
     Copy-Item -LiteralPath 'target/release/D3D12/D3D12Core.dll' -Destination $runtime -Force
     Copy-Item -LiteralPath 'work/d3d12/LICENSE.txt' -Destination (Join-Path $runtime 'LICENSE.txt') -Force
     Copy-Item -LiteralPath 'README.md' -Destination $dist -Force
+    Copy-Item -LiteralPath 'README.en.md' -Destination $dist -Force
     Copy-Item -LiteralPath 'VALIDATION.md' -Destination $dist -Force
     Copy-Item -LiteralPath 'NOTICE.txt' -Destination $dist -Force
     Compress-Archive -LiteralPath $dist -DestinationPath (Join-Path $out 'VESPER-Windows-x64.zip') -Force
